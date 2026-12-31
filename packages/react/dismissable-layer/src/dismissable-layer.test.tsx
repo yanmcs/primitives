@@ -93,21 +93,28 @@ describe('DismissableLayer', () => {
       { pointerType: 'mouse', deferPointerDownOutside: false },
       { pointerType: 'mouse', deferPointerDownOutside: true },
       { pointerType: 'touch', deferPointerDownOutside: false },
-    ])('only dismisses for outside presses with %o', async ({ pointerType, deferPointerDownOutside }) => {
-      const onDismiss = vi.fn();
-      renderDismissableLayer({ onDismiss, deferPointerDownOutside });
-      await waitForDocumentPointerDownListener();
+    ])(
+      'only dismisses for outside presses with %o',
+      async ({ pointerType, deferPointerDownOutside }) => {
+        const onDismiss = vi.fn();
+        renderDismissableLayer({ onDismiss, deferPointerDownOutside });
+        await waitForDocumentPointerDownListener();
 
-      const inside = screen.getByText('inside');
-      expect(fireEvent.pointerDown(inside, { pointerType, cancelable: true })).toBe(false);
-      await act(async () => { fireEvent.click(inside); });
-      expect(onDismiss).not.toHaveBeenCalled();
+        const inside = screen.getByText('inside');
+        expect(fireEvent.pointerDown(inside, { pointerType, cancelable: true })).toBe(false);
+        await act(async () => {
+          fireEvent.click(inside);
+        });
+        expect(onDismiss).not.toHaveBeenCalled();
 
-      const outside = screen.getByText('outside');
-      expect(fireEvent.pointerDown(outside, { pointerType, cancelable: true })).toBe(false);
-      await act(async () => { fireEvent.click(outside); });
-      expect(onDismiss).toHaveBeenCalledTimes(1);
-    });
+        const outside = screen.getByText('outside');
+        expect(fireEvent.pointerDown(outside, { pointerType, cancelable: true })).toBe(false);
+        await act(async () => {
+          fireEvent.click(outside);
+        });
+        expect(onDismiss).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('dismisses on the first outside press after a stopped inside press', async () => {
       const onDismiss = vi.fn();
@@ -135,7 +142,9 @@ describe('DismissableLayer', () => {
       fireEvent.pointerDown(document.body, { pointerType: 'touch', cancelable: true });
       const inside = screen.getByText('inside portal');
       fireEvent.pointerDown(inside, { pointerType: 'touch', cancelable: true });
-      await act(async () => { fireEvent.click(inside); });
+      await act(async () => {
+        fireEvent.click(inside);
+      });
       expect(onDismiss).not.toHaveBeenCalled();
     });
   });
