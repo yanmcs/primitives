@@ -100,12 +100,12 @@ describe('DismissableLayer', () => {
 
       const inside = screen.getByText('inside');
       expect(fireEvent.pointerDown(inside, { pointerType, cancelable: true })).toBe(false);
-      fireEvent.click(inside);
+      await act(async () => { fireEvent.click(inside); });
       expect(onDismiss).not.toHaveBeenCalled();
 
       const outside = screen.getByText('outside');
       expect(fireEvent.pointerDown(outside, { pointerType, cancelable: true })).toBe(false);
-      fireEvent.click(outside);
+      await act(async () => { fireEvent.click(outside); });
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
@@ -135,7 +135,7 @@ describe('DismissableLayer', () => {
       fireEvent.pointerDown(document.body, { pointerType: 'touch', cancelable: true });
       const inside = screen.getByText('inside portal');
       fireEvent.pointerDown(inside, { pointerType: 'touch', cancelable: true });
-      fireEvent.click(inside);
+      await act(async () => { fireEvent.click(inside); });
       expect(onDismiss).not.toHaveBeenCalled();
     });
   });
