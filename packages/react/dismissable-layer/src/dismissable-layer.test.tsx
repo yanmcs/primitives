@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertStableComposedRef } from '@repo/test-utils/ref-stability';
 import * as DismissableLayer from './dismissable-layer';
 
@@ -74,6 +74,70 @@ describe('DismissableLayer', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  describe('when a document capture listener prevents pointerdown', () => {
+    function preventDefault(event: PointerEvent) {
+      event.preventDefault();
+    }
+
+    beforeEach(() => {
+      document.addEventListener('pointerdown', preventDefault, true);
+    });
+
+    afterEach(() => {
+      document.removeEventListener('pointerdown', preventDefault, true);
+    });
+
+    it.each([
+      { pointerType: 'mouse', deferPointerDownOutside: false },
+      { pointerType: 'mouse', deferPointerDownOutside: true },
+      { pointerType: 'touch', deferPointerDownOutside: false },
+    ])('only dismisses for outside presses with %o', async ({ pointerType, deferPointerDownOutside }) => {
+      const onDismiss = vi.fn();
+      renderDismissableLayer({ onDismiss, deferPointerDownOutside });
+      await waitForDocumentPointerDownListener();
+
+      const inside = screen.getByText('inside');
+      expect(fireEvent.pointerDown(inside, { pointerType, cancelable: true })).toBe(false);
+      fireEvent.click(inside);
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      const outside = screen.getByText('outside');
+      expect(fireEvent.pointerDown(outside, { pointerType, cancelable: true })).toBe(false);
+      fireEvent.click(outside);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('dismisses on the first outside press after a stopped inside press', async () => {
+      const onDismiss = vi.fn();
+      renderDismissableLayer({ onDismiss, onPointerDown: (event) => event.stopPropagation() });
+      await waitForDocumentPointerDownListener();
+
+      fireEvent.pointerDown(screen.getByText('inside'), { pointerType: 'mouse', cancelable: true });
+      expect(onDismiss).not.toHaveBeenCalled();
+      firePointerMouseClick(screen.getByText('outside'));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a pending outside touch on a press inside a nested portal', async () => {
+      const onDismiss = vi.fn();
+      render(
+        <DismissableLayer.Root onDismiss={onDismiss}>
+          {ReactDOM.createPortal(
+            <DismissableLayer.Root onDismiss={onDismiss}>inside portal</DismissableLayer.Root>,
+            document.body,
+          )}
+        </DismissableLayer.Root>,
+      );
+      await waitForDocumentPointerDownListener();
+
+      fireEvent.pointerDown(document.body, { pointerType: 'touch', cancelable: true });
+      const inside = screen.getByText('inside portal');
+      fireEvent.pointerDown(inside, { pointerType: 'touch', cancelable: true });
+      fireEvent.click(inside);
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
   });
 
   it('dismisses on an outside pointer interaction', async () => {
