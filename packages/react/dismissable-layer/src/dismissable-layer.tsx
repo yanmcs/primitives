@@ -397,6 +397,7 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
           onPointerDownCapture={composeEventHandlers(
             props.onPointerDownCapture,
             pointerDownOutside.onPointerDownCapture,
+            { checkForDefaultPrevented: false },
           )}
         />
       </ParentLayerContext.Provider>
@@ -550,7 +551,7 @@ function usePointerDownOutside(
     shouldHandlePointerDownOutside = IS_TRUE,
   } = args;
   const handlePointerDownOutside = useCallbackRef(onPointerDownOutside) as EventListener;
-  const isPointerInsideReactTreeRef = React.useRef(false);
+  const insidePointerDownRef = React.useRef<PointerEvent | null>(null);
   const isPointerDownOutsideRef = React.useRef(false);
   const interceptedOutsideInteractionEventsRef = React.useRef<Map<string, boolean>>(new Map());
   const handleClickRef = React.useRef((_event: Event) => {});
@@ -603,11 +604,13 @@ function usePointerDownOutside(
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.composedPath()[0] ?? event.target;
-      if (target && !isPointerInsideReactTreeRef.current) {
+      // A stopped inside press may never reach this listener. Match only the current press.
+      const isInside = insidePointerDownRef.current === event;
+      insidePointerDownRef.current = null;
+      if (target && !isInside) {
         if (!shouldHandlePointerDownOutside(event)) {
           ownerDocument.removeEventListener('click', handleClickRef.current);
           resetOutsideInteraction();
-          isPointerInsideReactTreeRef.current = false;
           return;
         }
 
@@ -689,7 +692,6 @@ function usePointerDownOutside(
         ownerDocument.removeEventListener('click', handleClickRef.current);
         resetOutsideInteraction();
       }
-      isPointerInsideReactTreeRef.current = false;
     };
 
     // A canceled pointer never raises a `click`, so stop waiting for one.
@@ -765,7 +767,9 @@ function usePointerDownOutside(
 
   return {
     // ensures we check React component tree (not just DOM tree)
-    onPointerDownCapture: () => (isPointerInsideReactTreeRef.current = true),
+    onPointerDownCapture: (event: React.PointerEvent) => {
+      insidePointerDownRef.current = event.nativeEvent;
+    },
   };
 }
 

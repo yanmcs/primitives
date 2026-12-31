@@ -22,6 +22,18 @@ export const Styled = () => (
   </Dialog.Root>
 );
 
+export const PreventedPointerDownInside = () => (
+  <div
+    onPointerDownCapture={(event) => {
+      if (event.target instanceof Element && event.target.closest('[role="dialog"]')) {
+        event.preventDefault();
+      }
+    }}
+  >
+    <Styled />
+  </div>
+);
+
 export const NonModal = () => (
   <>
     <Dialog.Root modal={false}>
